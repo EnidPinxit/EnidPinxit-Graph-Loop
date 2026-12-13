@@ -1,0 +1,49 @@
+{
+  "type": "start_batch",
+  "expected_revision": 1,
+  "id": "review",
+  "question": "Was any entry replaced by a duplicate?",
+  "prediction": "Each identifier occurs exactly once.",
+  "why_now": "Equal totals alone cannot establish coverage.",
+  "possible_outcomes": [
+    {
+      "label": "same",
+      "observation": "Every entry occurs once",
+      "next_action": "Verify report"
+    },
+    {
+      "label": "different",
+      "observation": "Missing or duplicate entry",
+      "next_action": "Report discrepancies"
+    },
+    {
+      "label": "unknown",
+      "observation": "Measurement unavailable",
+      "next_action": "Diagnose or stop"
+    }
+  ],
+  "probes": [
+    {
+      "id": "count",
+      "test": "Compare record counts",
+      "units": 1,
+      "predictions": {
+        "complete": "same",
+        "replacement": "same"
+      }
+    },
+    {
+      "id": "compare",
+      "test": "Compare frequencies for each identifier",
+      "units": 2,
+      "predictions": {
+        "complete": "same",
+        "replacement": "different"
+      }
+    }
+  ],
+  "selected": "compare",
+  "input_refs": [
+    "inventory@1"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "name": "work",
+  "scope": "work-project",
+  "units": 16,
+  "workers": 1,
+  "methods": 2,
+  "history": false,
+  "effects": false
+}

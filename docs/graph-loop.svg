@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000" role="img" aria-labelledby="title description">
+  <title id="title">graph-loop: execution repair and replanning</title>
+  <desc id="description">Four stages run from plan to execute, verify, and decide. A repair path returns from the decision to execution. A replanning path returns to the plan. Completion or unresolved limits end the run. The contract and checkpoint remain explicit throughout.</desc>
+  <defs>
+    <linearGradient id="paper" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#faf8f2"/><stop offset="1" stop-color="#eef3f0"/></linearGradient>
+    <linearGradient id="decision" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#164b50"/><stop offset="1" stop-color="#14383f"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#183e46" opacity=".07"/></pattern>
+    <filter id="shadow" x="-15%" y="-15%" width="140%" height="150%"><feDropShadow dx="0" dy="9" stdDeviation="12" flood-color="#1b3a3c" flood-opacity=".07"/></filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#526c70" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="teal-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#157c79" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="rust-arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M1 1L8 5L1 9" fill="none" stroke="#af593d" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></marker>
+  </defs>
+  <rect width="1600" height="1000" rx="26" fill="url(#paper)"/>
+  <rect width="1600" height="1000" rx="26" fill="url(#grid)"/>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <rect x="64" y="54" width="12" height="12" rx="3" fill="#157c79"/>
+    <text x="90" y="66" font-size="21" font-weight="700" letter-spacing="2.6" fill="#356469">graph-loop</text>
+    <text x="64" y="143" font-family="Georgia, serif" font-size="62" letter-spacing="-1.5" fill="#153b43">Plan. Execute. Verify. Decide.</text>
+    <text x="66" y="186" font-size="23" fill="#53696c">Keep the outcome fixed. Update the approach when the evidence requires it.</text>
+
+    <path d="M1312 300V263Q1312 243 1292 243H234Q214 243 214 263V300" fill="none" stroke="#157c79" stroke-width="3" marker-end="url(#teal-arrow)"/>
+    <rect x="630" y="220" width="332" height="44" rx="22" fill="#e2eeea"/>
+    <text x="796" y="248" text-anchor="middle" font-size="17" font-weight="700" letter-spacing=".6" fill="#176663">REPLAN · CHANGE THE APPROACH</text>
+
+    <g filter="url(#shadow)">
+      <rect x="64" y="300" width="300" height="210" rx="20" fill="#fff" stroke="#d4dfda"/>
+      <rect x="430" y="300" width="300" height="210" rx="20" fill="#fff" stroke="#d4dfda"/>
+      <rect x="796" y="300" width="300" height="210" rx="20" fill="#fff" stroke="#d4dfda"/>
+      <rect x="1162" y="300" width="300" height="210" rx="20" fill="url(#decision)"/>
+    </g>
+    <g font-size="15" font-weight="700" letter-spacing="1.4">
+      <text x="90" y="339" fill="#668184">01 / PROPOSE</text>
+      <text x="456" y="339" fill="#668184">02 / PERFORM</text>
+      <text x="822" y="339" fill="#668184">03 / CHECK</text>
+      <text x="1188" y="339" fill="#a8d4cc">04 / SELECT</text>
+    </g>
+    <g font-family="Georgia, serif" font-size="37" fill="#183f46">
+      <text x="90" y="391">Plan a batch</text>
+      <text x="456" y="391">Execute</text>
+      <text x="822" y="391">Verify</text>
+      <text x="1188" y="391" fill="#fff">Decide</text>
+    </g>
+    <g font-size="19" fill="#52696d">
+      <text x="90" y="433">Record inputs, prediction,</text><text x="90" y="461">and possible next actions.</text>
+      <text x="456" y="433">Perform the authorized</text><text x="456" y="461">action within its limits.</text>
+      <text x="822" y="433">Check the exact artifact</text><text x="822" y="461">and preserve the results.</text>
+      <text x="1188" y="433" fill="#d7e9e3">Use the results to choose</text><text x="1188" y="461" fill="#d7e9e3">a next action or an exit.</text>
+    </g>
+    <g fill="none" stroke="#526c70" stroke-width="2.4" marker-end="url(#arrow)">
+      <path d="M376 405H416"/><path d="M742 405H782"/><path d="M1108 405H1148"/>
+    </g>
+
+    <path d="M1312 510V550H600Q580 550 580 530V510" fill="none" stroke="#af593d" stroke-width="3" marker-end="url(#rust-arrow)"/>
+    <circle cx="1312" cy="550" r="5" fill="#af593d"/>
+    <rect x="739" y="529" width="354" height="42" rx="21" fill="#f3e8dc"/>
+    <text x="916" y="556" text-anchor="middle" font-size="17" font-weight="700" letter-spacing=".6" fill="#96482e">REVISE · REPAIR EXECUTION</text>
+    <text x="581" y="611" font-size="18" fill="#7e6b5e">A failed action needs a repair.</text>
+    <text x="581" y="640" font-size="18" fill="#7e6b5e">An unsupported approach needs a new plan.</text>
+
+    <path d="M1312 555V678" fill="none" stroke="#526c70" stroke-width="2.4" marker-end="url(#arrow)"/>
+    <rect x="1169" y="598" width="286" height="38" rx="19" fill="#f0f3eb"/>
+    <text x="1312" y="623" text-anchor="middle" font-size="16" font-weight="700" letter-spacing=".8" fill="#486462">COMPLETE OR STOP</text>
+
+    <rect x="1162" y="692" width="300" height="160" rx="20" fill="#e3ede6" stroke="#bdcec1"/>
+    <circle cx="1194" cy="731" r="11" fill="#356f65"/>
+    <path d="M1189 731L1193 735L1200 727" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="1216" y="738" font-size="23" font-weight="600" fill="#234e48">Record the outcome</text>
+    <text x="1188" y="780" font-size="18" fill="#4b6960">Verified output, inconclusive</text>
+    <text x="1188" y="808" font-size="18" fill="#4b6960">finding, or unresolved limit.</text>
+
+    <rect x="64" y="700" width="980" height="152" rx="20" fill="#ffffff" stroke="#d4dfda"/>
+    <text x="90" y="736" font-size="14" font-weight="700" letter-spacing="1.6" fill="#638079">KEEP THE TASK CONTRACT EXPLICIT</text>
+    <line x1="383" y1="755" x2="383" y2="827" stroke="#dde5de"/>
+    <line x1="705" y1="755" x2="705" y2="827" stroke="#dde5de"/>
+    <g font-size="21" font-weight="600" fill="#254b4c"><text x="90" y="778">Completion criteria</text><text x="410" y="778">Constraints</text><text x="733" y="778">Execution limits</text></g>
+    <g font-size="17" fill="#607573"><text x="90" y="808">What the output must establish.</text><text x="410" y="808">What actions are permitted.</text><text x="733" y="808">When further work must stop.</text></g>
+
+    <rect x="64" y="897" width="1398" height="62" rx="14" fill="#173e45"/>
+    <circle cx="95" cy="928" r="6" fill="#8bd0b5"/>
+    <text x="117" y="935" font-size="19" fill="#edf6f0">Checkpoint: file versions + verification records + decisions + remaining limits</text>
+    <text x="1400" y="935" font-size="13" text-anchor="end" letter-spacing="1" fill="#a7c8be">AGENT-LED EXECUTION</text>
+  </g>
+</svg>

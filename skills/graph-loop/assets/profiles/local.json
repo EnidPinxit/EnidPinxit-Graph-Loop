@@ -1,0 +1,9 @@
+{
+  "name": "local",
+  "scope": "local-project",
+  "units": 12,
+  "workers": 1,
+  "methods": 1,
+  "history": true,
+  "effects": false
+}

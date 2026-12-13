@@ -1,0 +1,19 @@
+{
+  "run_id": "replace-with-run-id",
+  "mode": "research",
+  "objective": "Resolve the stated research question within the declared scope of inference.",
+  "authorization_basis": "User requested this bounded local investigation.",
+  "constraints": ["Keep the agreed outcome and evidence standard unchanged across replans."],
+  "criteria": [
+    {
+      "id": "C1",
+      "statement": "The report answers the question, distinguishes observation from interpretation, and states limitations.",
+      "verification": "Check the report against actual experiment receipts and the declared evidence standard."
+    }
+  ],
+  "limits": {
+    "max_batches": 4,
+    "max_attempts_per_batch": 2,
+    "max_stalled_batches": 2
+  }
+}

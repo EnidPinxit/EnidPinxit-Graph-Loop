@@ -1,0 +1,9 @@
+{
+  "name": "team",
+  "scope": "team-project",
+  "units": 18,
+  "workers": 3,
+  "methods": 2,
+  "history": false,
+  "effects": false
+}

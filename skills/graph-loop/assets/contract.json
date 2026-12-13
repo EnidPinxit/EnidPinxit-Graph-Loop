@@ -1,0 +1,43 @@
+{
+  "protocol": "graph-loop/2",
+  "run_id": "catalog-review",
+  "mode": "delivery",
+  "objective": "Report whether the catalog lists every input exactly once.",
+  "authorization_basis": "Local review of supplied copies only.",
+  "constraints": [
+    "No changes to sources."
+  ],
+  "profile": {
+    "name": "local",
+    "scope": "local-project",
+    "units": 12,
+    "workers": 1,
+    "methods": 1,
+    "history": true,
+    "effects": false
+  },
+  "criteria": [
+    {
+      "id": "coverage",
+      "statement": "Report accurately describes catalog coverage.",
+      "verification": "Compare the source inventory and the catalog."
+    }
+  ],
+  "claims": [
+    {
+      "id": "missing",
+      "criterion_id": "coverage",
+      "statement": "The report lists all missing entries."
+    },
+    {
+      "id": "duplicates",
+      "criterion_id": "coverage",
+      "statement": "Duplicate counts agree with the catalog."
+    }
+  ],
+  "limits": {
+    "max_batches": 3,
+    "max_attempts_per_batch": 2,
+    "max_stalled_batches": 2
+  }
+}

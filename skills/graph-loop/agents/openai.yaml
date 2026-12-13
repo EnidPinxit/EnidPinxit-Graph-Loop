@@ -1,0 +1,6 @@
+interface:
+  display_name: "graph-loop"
+  short_description: "Plan, test, learn, and resume bounded graph loops"
+  default_prompt: "Use $graph-loop to design and run a bounded evidence-driven loop for this task."
+policy:
+  allow_implicit_invocation: true

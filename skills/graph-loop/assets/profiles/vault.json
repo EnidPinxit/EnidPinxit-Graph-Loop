@@ -1,0 +1,9 @@
+{
+  "name": "vault",
+  "scope": "vault-project",
+  "units": 6,
+  "workers": 1,
+  "methods": 1,
+  "history": false,
+  "effects": false
+}

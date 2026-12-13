@@ -1,0 +1,37 @@
+{
+  "schema_version": "eag-0.2",
+  "graph_id": "bounded-evidence-loop",
+  "title": "Plan the next batch, execute, check, and decide",
+  "task_contract": {
+    "objective": "Adapt this contract to the user's actual outcome before execution.",
+    "success_criteria": [{"id": "C1", "statement": "The required deliverable or research conclusion meets the agreed evidence standard.", "verification": "Evaluate exact artifacts and receipts against the user's criteria.", "origin": "default", "status": "provisional"}],
+    "constraints": ["Preserve the outcome and authorization across replans."],
+    "budget": {"max_iterations": 4}
+  },
+  "entry_node": "plan",
+  "terminal_nodes": ["result", "stop"],
+  "nodes": [
+    {"id": "plan", "label": "Plan the next batch", "type": "planner", "contract": {"inputs": ["task_contract", "prior_evidence"], "outputs": ["batch_prediction_and_plan"], "state_access": "run-write", "tools": [], "success_criteria": ["Record what this batch tests and how each possible observation changes the next action."], "budget": {"max_attempts": 1, "timeout_seconds": 300}}},
+    {"id": "execute", "label": "Perform authorized work", "type": "executor", "contract": {"inputs": ["batch_prediction_and_plan"], "outputs": ["versioned_artifact", "receipts"], "state_access": "run-write", "tools": [], "success_criteria": ["Perform the declared intervention; diagnose execution defects before interpreting results."], "budget": {"max_attempts": 2, "timeout_seconds": 600}}},
+    {"id": "verify", "label": "Evaluate evidence", "type": "verifier", "verification_method": "Select methods that test the actual criterion and failure classes; retain conflicting results.", "contract": {"inputs": ["versioned_artifact", "receipts"], "outputs": ["criterion_evidence"], "state_access": "run-read", "tools": [], "success_criteria": ["Attach evidence to exact artifact versions and state limits."], "budget": {"max_attempts": 1, "timeout_seconds": 300}}},
+    {"id": "decide", "label": "Update understanding and route", "type": "gate", "contract": {"inputs": ["criterion_evidence", "task_contract"], "outputs": ["decision"], "state_access": "run-write", "tools": [], "success_criteria": ["Choose a justified next action or termination."], "budget": {"max_attempts": 1, "timeout_seconds": 180}},
+      "decision_rules": [
+        {"id": "accept", "condition": "Current evidence satisfies every required criterion.", "outcome": "accept", "origin": "default", "status": "provisional"},
+        {"id": "revise", "condition": "The artifact needs correction under the same approach and budget remains.", "outcome": "revise", "origin": "default", "status": "provisional"},
+        {"id": "replan", "condition": "Usable evidence changes the approach or hypothesis and budget remains.", "outcome": "replan", "origin": "default", "status": "provisional"},
+        {"id": "stop", "condition": "Evidence is inconclusive within available limits, or work cannot continue within scope.", "outcome": "stop", "origin": "default", "status": "provisional"}
+      ]},
+    {"id": "result", "label": "Return result with evidence", "type": "output", "contract": {"inputs": ["decision", "versioned_artifact"], "outputs": ["user_result"], "state_access": "run-read", "tools": [], "success_criteria": ["Report supported conclusions and limits."], "budget": {"max_attempts": 1, "timeout_seconds": 60}}},
+    {"id": "stop", "label": "Return limits and unresolved questions", "type": "output", "contract": {"inputs": ["decision", "partial_evidence"], "outputs": ["bounded_handoff"], "state_access": "run-read", "tools": [], "success_criteria": ["Distinguish inconclusive, exhausted, and authority boundaries without claiming success."], "budget": {"max_attempts": 1, "timeout_seconds": 60}}}
+  ],
+  "edges": [
+    {"id": "plan-execute", "source": "plan", "target": "execute", "kind": "control", "condition": "batch_ready_and_authorized", "payload": ["batch_prediction_and_plan"]},
+    {"id": "execute-verify", "source": "execute", "target": "verify", "kind": "data", "condition": "execution_completed", "payload": ["versioned_artifact", "receipts"]},
+    {"id": "verify-decide", "source": "verify", "target": "decide", "kind": "evidence", "condition": "evidence_ready", "payload": ["criterion_evidence"]},
+    {"id": "accept", "source": "decide", "target": "result", "kind": "control", "condition": "accept", "payload": ["decision", "versioned_artifact"]},
+    {"id": "revise", "source": "decide", "target": "execute", "kind": "feedback", "condition": "revise", "payload": ["decision"], "loop": {"max_iterations": 2, "on_exhaustion": "stop"}},
+    {"id": "replan", "source": "decide", "target": "plan", "kind": "feedback", "condition": "replan", "payload": ["decision"], "loop": {"max_iterations": 2, "on_exhaustion": "stop"}},
+    {"id": "stop", "source": "decide", "target": "stop", "kind": "control", "condition": "stop", "payload": ["decision", "partial_evidence"]}
+  ],
+  "unresolved": []
+}
