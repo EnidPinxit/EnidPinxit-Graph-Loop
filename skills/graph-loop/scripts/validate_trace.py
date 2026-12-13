@@ -229,6 +229,11 @@ def validate_trace(
                 errors.append(f"{location}.outcome has no declared gate rule.")
         if decision.get("outcome") == "accept":
             accepted.append(decision)
+            final = trace.get("status") == "completed" and index == len(decisions) - 1
+            if final and (not refs or any(
+                evidence_by_id.get(ref, {}).get("superseded_by") is not None for ref in refs
+            )):
+                errors.append("Final acceptance requires current evidence; cite replacement checks explicitly.")
             covered = {
                 evidence_by_id[ref]["criterion_id"] for ref in refs
                 if ref in evidence_by_id and evidence_by_id[ref].get("result") == "pass"
@@ -250,19 +255,6 @@ def validate_trace(
                  and item.get("result") in {"fail", "inconclusive"} and item.get("superseded_by") is None
                  for item in evidence_by_id.values()):
             errors.append("Final acceptance has unresolved contrary/inconclusive evidence, including uncited findings.")
-        elif criterion_ids:
-            covered: set[str] = set()
-            for decision in accepted:
-                for reference in decision.get("evidence_refs", []):
-                    item = evidence_by_id.get(reference)
-                    if item and item.get("result") == "pass":
-                        covered.add(item.get("criterion_id"))
-            missing = sorted(criterion_ids - covered)
-            if missing:
-                errors.append(
-                    "Accepted completion lacks passing evidence for criteria: "
-                    + ", ".join(missing)
-                )
 
     return errors, warnings
 

@@ -274,6 +274,36 @@ class GraphTests(unittest.TestCase):
         graph, trace = self.trace()
         self.assertFalse(validate_trace(trace, graph)[0])
 
+    def test_final_acceptance_requires_current_citations(self):
+        graph, trace = self.trace()
+        first = trace["evidence"][0]
+        replacement = dict(first, evidence_id="e2", result="not_applicable")
+        trace["evidence"].append(replacement)
+        first.update(superseded_by="e2", supersession_reason="Wrong measurement")
+        self.assertTrue(validate_trace(trace, graph)[0])
+        self.assertTrue(validate_trace(trace)[0])
+        replacement["result"] = "pass"
+        self.assertTrue(validate_trace(trace, graph)[0])  # Fresh but uncited.
+        trace["decisions"].append(dict(trace["decisions"][0], decision_id="d2", evidence_refs=["e2"]))
+        self.assertFalse(validate_trace(trace, graph)[0])  # Prior decision stays in history.
+
+    def test_notification_is_not_an_execution_route(self):
+        graph = ready_graph()
+        edge = next(e for e in graph["edges"] if e["id"] == "plan-execute")
+        graph["edges"].append(dict(edge, id="early-stop", target="stop"))
+        edge["kind"] = "event"
+        with self.assertRaisesRegex(ValueError, "not reachable"):
+            compile_graph(graph)
+
+    def test_event_only_ledger_and_exhaustion_exit_are_valid(self):
+        graph = ready_graph()
+        graph["nodes"].append(dict(graph["nodes"][0], id="log", type="ledger"))
+        graph["edges"].append(dict(graph["edges"][0], id="record", target="log", kind="event"))
+        graph["edges"] = [e for e in graph["edges"] if e["id"] != "stop"]
+        gate = next(n for n in graph["nodes"] if n["type"] == "gate")
+        gate["decision_rules"] = [r for r in gate["decision_rules"] if r["outcome"] != "stop"]
+        self.assertTrue(compile_graph(graph)["execution_ready"])
+
     def test_trace_rejects_wrong_version(self):
         graph, trace = self.trace()
         trace["decisions"][0]["artifact_ref"] = "report@2"

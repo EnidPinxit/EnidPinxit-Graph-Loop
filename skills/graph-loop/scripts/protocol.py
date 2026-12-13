@@ -87,6 +87,10 @@ def plan(state, action, batch):
     candidates = action.get("probes")
     probe = select(state, candidates)
     labels = unique([branch.get("label") for branch in batch["possible_outcomes"]], "outcome")
+    for branch in batch["possible_outcomes"]:
+        if "usable" in branch:
+            check(type(branch["usable"]) is bool, "Outcome usable must be a boolean")
+            check(branch["label"] != "unknown" or not branch["usable"], "Unknown is always unresolved")
     check(set(probe["predictions"].values()) <= labels, "Expected outcome label not declared")
     check(action.get("selected") == probe["id"], "Use recommend to select a feasible probe")
     if batch.get("hypothesis") is not None:
@@ -109,49 +113,74 @@ def link(state, batch, action, evidence):
     batch["checks"].append(action["id"])
 
 
+def current_passes(state, batch, refs):
+    """Caller checks freshness. Eligibility is narrower than visible history."""
+    return {ref for ref in set(refs).intersection(batch["checks"])
+            if ref not in state["superseded"] and state["evidence"][ref]["result"] == "pass"
+            and state["evidence"][ref]["batch_id"] == batch["id"]
+            and state["evidence"][ref]["attempt"] == batch["attempts"]}
+
+
+def enough_methods(state, refs):
+    checks = [state["evidence"][ref] for ref in refs]
+    return min(len({e["method_id"] for e in checks}),
+               len({e["receipt"]["sha256"] for e in checks})) >= state["contract"]["profile"]["methods"]
+
+
 def reconcile(state, batch, action, historical):
     result = action.get("comparison")
     fields(result, "observed", "difference", "implications", "next_test")
-    labels = {item["label"] for item in batch["possible_outcomes"]}
+    branches = {item["label"]: item for item in batch["possible_outcomes"]}
     observed = result["observed"]
-    check(observed in labels, "Observation must identify a declared branch")
+    check(observed in branches, "Observation must identify a declared branch")
     refs = action["evidence_refs"]
     if action["outcome"] in {"continue", "revise", "complete"}:
         check(batch["status"] == "running" and set(refs) & set(batch["checks"]),
               "Need current-batch evidence from successful execution")
     selected = batch["probe"]
+    # Unpredicted branches need an explicit signal to distinguish a real surprise
+    # from a missing measurement. Report verification is a separate question.
+    measured = branches[observed].get("usable", observed in selected["predictions"].values())
     usable = (batch["status"] == "running" and
-              bool((set(refs) - set(historical)) & set(batch["checks"])) and observed != "unknown")
+              bool((set(refs) - set(historical)) & set(batch["checks"])) and
+              observed != "unknown" and measured is True)
     expected = selected["predictions"] if usable else {}
-    comparison = dict(result, probe=selected["id"], prediction=batch["prediction"],
+    comparison = dict(result, probe=selected["id"], prediction=batch["prediction"], usable=usable,
                       consistent_with=[h for h, v in expected.items() if v == observed],
                       differs_from=[h for h, v in expected.items() if v != observed],
-                      historical_only=set(refs) == set(historical))
+                      historical_only=bool(refs) and set(refs) == set(historical))
     if action["outcome"] == "complete":
         artifact = action["artifact_ref"]
+        eligible = current_passes(state, batch, refs)
         for claim in state["contract"]["claims"]:
-            checks = [state["evidence"][ref] for ref in refs
+            checks = [ref for ref in eligible
                       if state["evidence"][ref]["artifact_ref"] == artifact
-                      and state["evidence"][ref]["claim_id"] == claim["id"]
-                      and state["evidence"][ref]["result"] == "pass"
-                      and ref in batch["checks"]]
+                      and state["evidence"][ref]["claim_id"] == claim["id"]]
             check(checks, "Missing current check: " + claim["id"])
-            count = state["contract"]["profile"]["methods"]
-            check(min(len({e["method_id"] for e in checks}),
-                      len({e["receipt"]["sha256"] for e in checks})) >= count,
+            check(enough_methods(state, checks),
                   "Not enough distinct methods and receipt contents: " + claim["id"])
     batch["comparison"] = comparison
 
 
 def audit(state, status):
     """Local view for review. No file paths; free text can still be sensitive."""
+    eligible = set()
+    if state["status"] == "complete":
+        decision = state["decisions"][-1]
+        eligible = current_passes(state, state["batches"][decision["batch_id"]], decision["evidence_refs"])
+    elif state["status"] == "running":
+        batch = state["batches"][state["active_batch"]]
+        if batch["status"] == "running":
+            eligible = current_passes(state, batch, batch["checks"])
+    eligible.difference_update(status["stale_evidence"])
     rows = []
     for key, item in state["evidence"].items():
         status_label = ("superseded" if key in state["superseded"] else
                         "stale" if key in status["stale_evidence"] else item["result"])
         rows.append(dict(id=key, claim=item["claim_id"], artifact=item["artifact_ref"],
                          source=item["source_ref"], locator=item["locator"], method=item["method_id"],
-                         batch=item["batch_id"], status=status_label, result=item["result"],
+                         batch=item["batch_id"], attempt=item["attempt"], eligible=key in eligible,
+                         status=status_label, result=item["result"],
                          summary=item["summary"], receipt=item["receipt"]["sha256"]))
     dependencies = {}
     for artifact in sorted({r["artifact"] for r in rows}):
@@ -163,7 +192,7 @@ def audit(state, status):
             causes = [ref for ref in claim.get("requires", []) if ref in blocked]
             if any(r["status"] != "pass" for r in checks):
                 causes.append("contrary, inconclusive or stale check")
-            if min(len({r[k] for r in checks}) for k in ("method", "receipt")) < state["contract"]["profile"]["methods"]:
+            if not enough_methods(state, [r["id"] for r in checks if r["eligible"]]):
                 causes.append("missing checks")
             if causes:
                 blocked[cid] = causes

@@ -303,7 +303,7 @@ def validate_graph(
     edges = graph.get("edges")
     edge_ids: list[str] = []
     outgoing_execution: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    all_adjacency: dict[str, list[str]] = defaultdict(list)
+    execution_targets: dict[str, list[str]] = defaultdict(list)
     if not isinstance(edges, list):
         errors.append("edges must be a list.")
         edges = []
@@ -331,8 +331,8 @@ def validate_graph(
         if not isinstance(edge.get("payload"), list):
             errors.append(f"{location}.payload must be a list.")
         if source in node_id_set and target in node_id_set:
-            all_adjacency[source].append(target)
             if kind != "event":
+                execution_targets[source].append(target)
                 outgoing_execution[source].append(edge)
 
         if kind == "feedback":
@@ -353,6 +353,8 @@ def validate_graph(
                     errors.append(
                         f"{location}.loop.on_exhaustion must leave the immediate feedback cycle."
                     )
+                elif source in node_id_set:
+                    execution_targets[source].append(exhaustion)
 
     for duplicate in sorted(_duplicates(edge_ids)):
         errors.append(f"Duplicate edge id: {duplicate}")
@@ -370,8 +372,7 @@ def validate_graph(
         queue = deque([exhaustion])
         while queue:
             current = queue.popleft()
-            for route in outgoing_execution[current]:
-                target = route["target"]
+            for target in execution_targets[current]:
                 if target not in visited:
                     visited.add(target)
                     queue.append(target)
@@ -387,7 +388,7 @@ def validate_graph(
         queue = deque([entry_node])
         while queue:
             source = queue.popleft()
-            for target in all_adjacency[source]:
+            for target in execution_targets[source]:
                 if target not in reachable:
                     reachable.add(target)
                     queue.append(target)

@@ -3,6 +3,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import protocol
 from loop_state import inspect_state, new_state, read_json, transition
@@ -232,6 +233,123 @@ class ProtocolTests(unittest.TestCase):
             self.evidence(claim, "sort")
         with self.assertRaises(ValueError):
             self.finish()
+        audit = protocol.audit(self.state, inspect_state(self.state))
+        self.assertIn("missing checks", audit["blocked_claims"]["report@1"]["missing"])
+        self.assertEqual(audit["checks"][0]["attempt"], 1)
+        self.assertFalse(audit["checks"][0]["eligible"])
+        for claim in ("duplicates", "missing"):
+            self.evidence(claim, "match")
+        self.finish(evidence_refs=["missingsort", "duplicatessort", "missingmatch", "duplicatesmatch"])
+        self.assertFalse(protocol.audit(self.state, inspect_state(self.state))["blocked_claims"]["report@1"])
+
+    def test_failed_attempt_keeps_contrary_findings(self):
+        self.checked()
+        self.evidence(method="manual", result="fail")
+        self.act("execution_failure", diagnosis="Partial read")
+        self.act("retry", repair="Reload")
+        self.evidence(method="match")
+        self.evidence("duplicates", "match")
+        blockers = protocol.audit(self.state, inspect_state(self.state))["blocked_claims"]["report@1"]
+        self.assertIn("missing", blockers)
+        with self.assertRaisesRegex(ValueError, "contrary"):
+            self.finish(evidence_refs=["missingmatch", "duplicatesmatch"])
+
+    def test_drift_before_first_check_allows_only_a_bounded_replan(self):
+        self.run_batch()
+        progress = dict(kind="none", detail="Inventory changed before verification")
+        with self.assertRaises(ValueError):
+            self.finish(outcome="replan", progress=progress)
+        (self.root / "inventory.json").write_text("changed")
+        with self.assertRaises(ValueError):
+            self.finish()
+        with self.assertRaises(ValueError):
+            self.finish(outcome="replan")  # A changed file alone is not progress.
+        self.finish(outcome="replan", progress=progress)
+        decision = self.state["decisions"][-1]
+        self.assertEqual(decision["drift"]["inputs"], ["inventory@1"])
+        self.assertFalse(decision["comparison"]["differs_from"])
+        self.act("replan", reason="Updated input", plan="Reload", invalidates=["inventory@1"])
+        self.assertEqual(inspect_state(self.state)["units_left"], 10)
+        self.assertEqual(self.state["stalled_batches"], 1)
+        self.act("register_artifact", ref="inventory@2", path="inventory.json", depends_on=[])
+        self.start.update(id="second", expected_revision=self.state["revision"], input_refs=["inventory@2"])
+        self.state = transition(self.state, self.start)
+        self.assertEqual(inspect_state(self.state)["next_action_kind"], "resume_batch")
+
+    def test_custom_unmeasurable_branch_is_not_counterevidence(self):
+        self.start["possible_outcomes"][-1]["label"] = "unmeasurable"
+        self.run_batch()
+        self.evidence(result="inconclusive")
+        self.finish(outcome="inconclusive", comparison=dict(observed="unmeasurable",
+                    difference="No reading", implications="Unknown", next_test="Repair"))
+        result = self.state["decisions"][-1]["comparison"]
+        self.assertEqual(result["consistent_with"] + result["differs_from"], [])
+
+    def test_unexpected_valid_reading_can_contradict_both_predictions(self):
+        self.start["possible_outcomes"].append(dict(label="extra", usable=True,
+                    observation="Additional IDs", next_action="Investigate"))
+        self.checked()
+        self.finish(comparison=dict(observed="extra", difference="Extra IDs",
+                    implications="Neither fits", next_test="Inspect upstream"))
+        result = self.state["decisions"][-1]["comparison"]
+        self.assertEqual(set(result["differs_from"]), {"complete", "replacement"})
+
+    def test_verified_report_can_describe_unusable_reading(self):
+        for branch in self.start["possible_outcomes"]:
+            if branch["label"] == "different":
+                branch["usable"] = False
+        self.checked()
+        self.finish()
+        result = self.state["decisions"][-1]["comparison"]
+        self.assertFalse(result["usable"])
+        self.assertEqual(result["consistent_with"] + result["differs_from"], [])
+        self.assertEqual(self.state["status"], "complete")
+
+    def test_unknown_branch_stays_unresolved(self):
+        for invalid in (True, "false"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                self.start["possible_outcomes"][-1]["usable"] = invalid
+                self.run_batch()
+
+    def test_inspection_reads_each_artifact_once_and_rechecks_later(self):
+        self.checked()
+        for i in range(10):
+            self.evidence(method="extra" + str(i))
+        opened = []
+        original = Path.open
+
+        def track(path, *args, **kwargs):
+            opened.append(path.name)
+            return original(path, *args, **kwargs)
+
+        with patch.object(Path, "open", track):
+            inspect_state(self.state)
+        for name in ("inventory.json", "report.json"):
+            self.assertEqual(opened.count(name), 1)
+        (self.root / "inventory.json").write_text("drift")
+        self.assertEqual(len(inspect_state(self.state)["stale_evidence"]), 12)
+        with self.assertRaises(ValueError):
+            self.finish()
+
+    def test_effect_intent_rechecks_inputs_but_reconciliation_stays_open(self):
+        self.setup_run(effects=True)
+        self.run_batch()
+        self.act("effect_intent", id="a", operation="synthetic", idempotency_key="one")
+        (self.root / "inventory.json").write_text("changed")
+        (self.root / "receipt.txt").write_text("confirmed")
+        self.act("reconcile_effect", id="a", result="confirmed", receipt_path="receipt.txt")
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            self.act("effect_intent", id="b", operation="synthetic", idempotency_key="two")
+
+    def test_graph_drift_blocks_new_intent(self):
+        self.setup_run(effects=True)
+        self.start["graph_path"] = "graph.json"
+        graph = self.root / "graph.json"
+        graph.write_text("original")
+        self.run_batch()
+        graph.write_text("changed")
+        with self.assertRaisesRegex(ValueError, "Graph changed"):
+            self.act("effect_intent", id="a", operation="synthetic", idempotency_key="one")
 
 
 if __name__ == "__main__":

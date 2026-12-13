@@ -39,18 +39,26 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def snapshot(state, filename):
     require(nonempty(filename), "File path must be a non-empty string")
     root = Path(state["workspace"]).resolve()
     path = (root / filename).resolve()
     require(path.is_relative_to(root), "Receipt/artifact path must stay inside the run workspace")
     require(path.is_file(), f"File does not exist: {path}")
-    return {"path": str(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+    return {"path": str(path), "sha256": file_digest(path)}
 
 
 def fresh_file(record):
     path = Path(record["path"])
-    return path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"]
+    return path.is_file() and file_digest(path) == record["sha256"]
 
 
 def stale_artifacts(state):
@@ -63,21 +71,28 @@ def stale_artifacts(state):
         stale.update(added)
 
 
-def check_refs(state, refs, *, allow_empty=True):
+def check_refs(state, refs, *, allow_empty=True, stale=None):
     require(isinstance(refs, list) and all(nonempty(r) for r in refs), "References must be a list of strings")
     require(len(refs) == len(set(refs)), "Duplicate reference")
     require(allow_empty or bool(refs), "At least one reference is required")
-    stale = stale_artifacts(state)
+    if stale is None:
+        stale = stale_artifacts(state)
     for ref in refs:
         require(ref in state["artifacts"], f"Unknown artifact: {ref}")
         require(ref not in stale, f"Stale or invalidated artifact: {ref}")
 
 
-def usable_evidence(state, evidence_id):
+def check_batch_files(state, batch, stale=None):
+    check_refs(state, batch["input_refs"], stale=stale)
+    if "graph" in batch:
+        require(fresh_file(batch["graph"]), "Graph changed; assess a replan")
+
+
+def usable_evidence(state, evidence_id, stale=None):
     require(evidence_id in state["evidence"], f"Unknown evidence: {evidence_id}")
     item = state["evidence"][evidence_id]
     require(evidence_id not in state["superseded"], f"Superseded evidence: {evidence_id}")
-    check_refs(state, [item["artifact_ref"]])
+    check_refs(state, [item["artifact_ref"]], stale=stale)
     require(fresh_file(item["receipt"]), f"Changed or missing evidence receipt: {evidence_id}")
     return item
 
@@ -184,9 +199,7 @@ def transition(original, action):
         require(not unsettled_effects(state), "Reconcile pending effects or changed receipts before retry")
         require(batch["attempts"] < limits["max_attempts_per_batch"], "Attempt budget exhausted; stop or assess a replan")
         fields(action, ["repair"])
-        check_refs(state, batch["input_refs"])
-        if "graph" in batch:
-            require(fresh_file(batch["graph"]), "Graph changed; replan before execution")
+        check_batch_files(state, batch)
         if v2:
             protocol.reserve(state, batch["probe"])
             batch["checks"] = []
@@ -235,6 +248,7 @@ def transition(original, action):
             require(not unsettled_effects(state), "Reconcile outstanding effects first")
         batch = active(state)
         require(batch["status"] == "running", "Batch is not running")
+        check_batch_files(state, batch)
         fields(action, ["id", "operation", "idempotency_key"])
         require(action["id"] not in state["effects"], "Effect id already exists")
         require(not any(e["idempotency_key"] == action["idempotency_key"] for e in state["effects"].values()), "Idempotency key already recorded; reconcile instead of repeating")
@@ -266,42 +280,47 @@ def transition(original, action):
         require(outcome in OUTCOMES, "Unknown decision outcome")
         require(not unsettled_effects(state), "Reconcile pending effects or changed receipts before assessment (or stop with unresolved effects)")
         refs = action.get("evidence_refs")
-        require(isinstance(refs, list) and refs and all(nonempty(r) for r in refs), "Assessment requires evidence references")
+        require(isinstance(refs, list) and all(nonempty(r) for r in refs), "Assessment requires evidence references")
         require(len(refs) == len(set(refs)), "Duplicate evidence reference")
+        stale = stale_artifacts(state)
+        drift = None
+        if not refs:
+            changed_inputs = sorted(set(batch["input_refs"]) & stale)
+            changed_graph = "graph" in batch and not fresh_file(batch["graph"])
+            require(outcome == "replan" and (changed_inputs or changed_graph),
+                    "Assessment requires evidence references unless replanning after verified drift")
+            drift = {"inputs": changed_inputs, "graph_changed": changed_graph}
         evidence = []
         historical = []
         for ref in refs:
             if outcome in {"replan", "inconclusive", "exhausted", "boundary"}:
                 require(ref in state["evidence"], f"Unknown evidence: {ref}")
                 try:
-                    item = usable_evidence(state, ref)
+                    item = usable_evidence(state, ref, stale)
                 except ValueError:
                     item = state["evidence"][ref]
                     historical.append(ref)
             else:
-                item = usable_evidence(state, ref)
+                item = usable_evidence(state, ref, stale)
             evidence.append(item)
         if outcome in {"continue", "revise", "complete"}:
-            check_refs(state, batch["input_refs"])
-            if "graph" in batch:
-                require(fresh_file(batch["graph"]), "Graph changed; assess a replan")
+            check_batch_files(state, batch, stale)
         progress = action.get("progress", {})
         fields(progress, ["kind", "detail"])
         require(progress["kind"] in PROGRESS, "Unknown progress kind")
+        require(not drift or progress["kind"] == "none", "Drift alone does not demonstrate progress")
         if outcome == "complete":
             require(batch["status"] == "running", "Execution failure cannot count as completion")
-            check_refs(state, batch["input_refs"])
-            if "graph" in batch:
-                require(fresh_file(batch["graph"]), "Graph changed; assess a replan")
             fields(action, ["artifact_ref"])
-            check_refs(state, [action["artifact_ref"]])
+            check_refs(state, [action["artifact_ref"]], stale=stale)
             artifact = action["artifact_ref"]
             needed = {c["id"] for c in state["contract"]["criteria"]}
             covered = {e["criterion_id"] for e in evidence if e["artifact_ref"] == artifact and e["result"] == "pass"}
             require(needed <= covered, f"Completion lacks passing evidence: {sorted(needed - covered)}")
             for eid, item in state["evidence"].items():
                 if item["artifact_ref"] == artifact and eid not in state["superseded"]:
-                    usable_evidence(state, eid)
+                    if eid not in refs:
+                        usable_evidence(state, eid, stale)
                     require(item["result"] == "pass", "Unresolved contrary or inconclusive evidence prevents completion")
         if v2:
             protocol.reconcile(state, batch, action, historical)
@@ -311,6 +330,8 @@ def transition(original, action):
             effective = "exhausted"
         decision = {key: copy.deepcopy(action[key]) for key in ("observations", "interpretation", "recommendation", "limits", "change_summary", "evidence_refs", "progress")}
         decision.update(requested_outcome=outcome, outcome=effective, batch_id=state["active_batch"], historical_evidence_refs=historical)
+        if drift:
+            decision["drift"] = drift
         if "artifact_ref" in action:
             decision["artifact_ref"] = action["artifact_ref"]
         if v2:
@@ -337,14 +358,14 @@ def transition(original, action):
 def inspect_state(state):
     v2 = is_v2(state)
     require(state["contract_hash"] == digest(state["contract"]), "Contract changed")
-    stale = sorted(stale_artifacts(state))
+    stale = stale_artifacts(state)
     graph_changed = state["active_batch"] is not None and "graph" in active(state) and not fresh_file(active(state)["graph"])
     stale_evidence = []
     for ref in state["evidence"]:
         if ref in state["superseded"]:
             continue
         try:
-            usable_evidence(state, ref)
+            usable_evidence(state, ref, stale)
         except ValueError:
             stale_evidence.append(ref)
     unsettled = unsettled_effects(state)
@@ -367,9 +388,9 @@ def inspect_state(state):
         next_action = "Record the changed plan and invalidate affected artifacts before starting the next batch."
     elif state["active_batch"] is not None:
         batch = active(state)
-        if graph_changed or set(batch["input_refs"]) & set(stale):
+        if graph_changed or set(batch["input_refs"]) & stale:
             next_kind = "assess_replan"
-            next_action = "Active inputs or graph changed. Assess a replan using historical evidence, or stop with the unresolved drift; do not continue under the old inputs."
+            next_action = "Inputs or graph changed. Assess a replan with historical checks, or use empty evidence_refs and progress kind none for verified drift. You can also stop."
         elif batch["status"] == "repair_needed":
             next_kind = "repair_or_stop"
             next_action = "Diagnose the recorded execution failure and retry within the attempt budget, assess a replan, or stop with the unresolved failure."
@@ -392,7 +413,7 @@ def inspect_state(state):
             next_action = "Retry unavailable. Assess a replan with existing evidence or stop."
     return {**extra, "run_id": state["contract"]["run_id"], "revision": state["revision"], "status": state["status"],
             "active_batch": state["active_batch"], "batches_used": len(state["batches"]), "limits": state["contract"]["limits"],
-            "stale_artifacts": stale, "stale_evidence": stale_evidence, "pending_effects": pending_effects(state), "unsettled_effects": unsettled_effects(state), "active_graph_changed": graph_changed,
+            "stale_artifacts": sorted(stale), "stale_evidence": stale_evidence, "pending_effects": pending_effects(state), "unsettled_effects": unsettled, "active_graph_changed": graph_changed,
             "needs_replan": state["needs_replan"], "next_action_kind": next_kind, "next_action": next_action}
 
 
