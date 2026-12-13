@@ -1,35 +1,18 @@
 # Enid Pinxit · Graph Loop
 
-A model-agnostic framework for hypothesis-driven agent workflows, evidence-based verification, adaptive planning, and recoverable execution.
+Graph Loop is a model-agnostic protocol for planning, verifying and resuming multi-step agent workflows. It includes a portable agent skill and Python tools for graph validation, evidence tracking and local recovery. The agent executes the work and interprets the results.
 
-**Build independently:** [ARCHITECTURE.md](ARCHITECTURE.md) is a standalone, text-only specification with an agent brief, worked example and acceptance tests. It requires no project files or installation. Use only where sharing the design and implementing it are permitted.
+## What it does
 
-Choose a test that separates competing explanations. Record the prediction before looking at results. Check each claim against its source, then decide whether to stop or change the plan.
+- **Feedback paths:** Retry after an execution failure. Replan when evidence or input changes invalidate the approach.
+- **Pre-registered predictions:** Record expected observations and decision rules before running a test.
+- **Versioned evidence:** Link each claim to the exact input, output, verification method and saved result (receipt).
+- **Acceptance:** Require cited passes from the current successful attempt for every claim and prerequisite on the final version. Multiple checks require distinct methods and receipt contents. Unresolved failures and inconclusive checks on that version block acceptance, even if omitted from the final decision.
+- **Recovery:** Check the saved state against actual files, remaining limits and pending operations before resuming.
 
-This repository contains an agent skill and Python tools for research and software delivery. The tools check workflow definitions, track artifact versions, and save progress between work sessions. The agent performs the work and interprets the results.
+[Run the example](#run-the-example) · [Agent setup](docs/setup.md) · [Standalone implementation specification](ARCHITECTURE.md)
 
 ![Workflow diagram: define the outcome, plan a batch, execute, verify, and decide. Repair returns to execution; replanning returns to the plan. Completion and unresolved limits end the run.](docs/graph-loop.svg)
-
-## Pick a setting
-
-Copy just [skills/graph-loop](skills/graph-loop/SKILL.md) into an approved agent setup, including its assets, references and scripts. Keep a separate run workspace for each project. Never transfer a working checkpoint, logs or private examples along with the skill.
-
-| Setting | Starting point | Example |
-| --- | --- | --- |
-| Local | One agent, optional lesson summary | Compare two creative workflows on the same inputs. |
-| Work | Two methods for each claim | Compare a release manifest to an approved inventory using grouped counts and a separate reconciliation. |
-| Vault | No external intents or lesson summary | Review permitted copies in private scratch; report discrepancies without editing the originals. |
-| Team | Up to three planned workers, one writer | Hand separate checks to authorized workers. Bring their findings back to the owner. |
-
-See the [setup guide](docs/setup.md) for copyable requests and [protocol](skills/graph-loop/references/protocol.md) for the exact contract. Profiles are settings, not an access-control system. They never grant permission to send data, edit originals or delegate.
-
-## Two feedback paths
-
-**Repair execution** when the planned action failed: a command crashed, an input could not be read, or a measurement did not run. Diagnose the failure before using the result to evaluate a hypothesis.
-
-**Replan** when a usable result changes the proposed approach: a hypothesis is unsupported, an input has changed, or the implementation cannot meet a requirement. Save a new plan version and invalidate results that depend on the changed input or assumption.
-
-Research can finish with a negative or inconclusive finding if the requested output is an accurate report. Delivery finishes when the required artifact passes its checks. Completing a report does not prove its hypothesis.
 
 ## Run the example
 
@@ -41,7 +24,9 @@ From the repository root:
 python -B examples/paired_comparison.py --workspace .runs/paired-comparison
 ```
 
-The example records a prediction before analyzing six synthetic score pairs. It compares treatment and baseline, writes a report, and checks that the report matches the supplied data. The treatment performs worse in this fixture, so the report records that result rather than retrying until the prediction appears correct.
+The example predicts that the treatment will outperform the baseline, then computes the paired differences in [six synthetic observations](examples/paired_scores.csv). The verifier recomputes the results from the source and checks seven report fields.
+
+**Expected result:** mean difference (treatment − baseline) **−1.00**; 0 wins, 5 losses, 1 tie. The run returns `complete` because the report is accurate, even though the observation contradicts the prediction.
 
 The run creates a checkpoint, versioned file records, action files, and verification records under `.runs/paired-comparison`. That directory is ignored by Git. Reuse a completed directory only for inspection; choose a new directory for another run.
 
@@ -51,19 +36,39 @@ python -B skills/graph-loop/scripts/loop_state.py audit .runs/paired-comparison/
 python -B skills/graph-loop/scripts/loop_state.py lesson .runs/paired-comparison/state.json
 ```
 
-## Use with an agent
+## Two feedback paths
 
-Install the directory `skills/graph-loop` using your agent's skill installation mechanism. The skill name is `graph-loop`.
+**Repair execution** when the planned action failed: a command crashed, an input could not be read, or a measurement did not run. Diagnose the failure before using the result to evaluate a hypothesis.
+
+**Replan** when a usable result changes the proposed approach: a hypothesis is unsupported, an input has changed, or the implementation cannot meet a requirement. Save a new plan version and invalidate results that depend on the changed input or assumption.
+
+Research can finish with a negative or inconclusive finding if the requested output is an accurate report. Delivery finishes when the required artifact passes its checks. Completing a report does not prove its hypothesis.
+
+## Execution profiles
+
+Copy [skills/graph-loop](skills/graph-loop/SKILL.md) with its assets, references and scripts into your agent setup. Give each project its own workspace. Share the skill by itself; working checkpoints, logs and private examples stay in their original workspace.
+
+| Setting | Starting point | Example |
+| --- | --- | --- |
+| Local | One agent, optional lesson summary | Compare paired scores against a baseline. |
+| Work | Two methods for each claim | Compare a release manifest to an approved inventory using grouped counts and a separate reconciliation. |
+| Vault | No external intents or lesson summary | Review permitted copies in private scratch; report discrepancies without editing the originals. |
+| Team | Up to three planned workers, one writer | Split independent checks across workers. One owner brings the findings together. |
+
+The [protocol](skills/graph-loop/references/protocol.md) describes each preset. Your host controls access, sharing and delegation.
+
+## Use with an agent
 
 For an agent that supports named skill invocation:
 
 ```text
-Use $graph-loop to investigate this result.
-State the question, prediction, inputs, checks, and stopping condition.
-Run one batch, inspect the evidence, and report what it supports.
+Use $graph-loop to compare the source inventory with the migration export.
+Check for missing, unexpected and duplicate IDs using frequency counts
+and a separate one-to-one reconciliation. Report discrepancies with
+the source rows and the checks supporting each finding.
 ```
 
-Start with the skill's [instructions](skills/graph-loop/SKILL.md). Use a graph when the task has dependencies or conditional branches. Use a checkpoint when work must resume after interruption. A small edit usually needs neither.
+Use an inline plan for a short comparison, a graph for complex dependencies or branching, and a checkpoint when work needs to resume across sessions.
 
 ## What each tool does
 
@@ -75,7 +80,7 @@ Start with the skill's [instructions](skills/graph-loop/SKILL.md). Use a graph w
 | `protocol.py` | Ranks proposed tests, charges estimated units per attempt, reconciles predictions and checks claim coverage through the controller. |
 | `validate_trace.py` | Checks that recorded decisions cite evidence for the correct artifact versions. |
 
-The compiler does not schedule work. Dependency layers include possible branches; the executing agent must evaluate their conditions.
+The compiler lists possible branches in dependency order. The executing agent evaluates their conditions and schedules the work.
 
 The checkpoint controller enforces batch, attempt, and consecutive-stall counts. It detects changed files through hashes and declared dependencies. Pending external operations require a verification record before retry. See the [checkpoint action reference](skills/graph-loop/references/checkpoints.md) for exact fields.
 

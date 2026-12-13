@@ -16,7 +16,7 @@ Define completion around resolving the question, not making a favored hypothesis
 
 Maintain milestones and the next batch's inputs, outputs, checks, and limits. Leave unspecified future branches outside the executable graph. At each decision record observations with evidence references, interpretation and limits, what changed or why replication is justified, and which observation would change the next action.
 
-The objective and constraints remain unchanged across plan versions. If the user changes the completion requirements, start a new linked run contract and retain the earlier record. Do not edit criteria to relabel a failed check as success.
+The objective and constraints remain unchanged across plan versions. If the user changes the completion requirements, start a new linked run contract and retain the earlier record. The original record keeps its original criteria and results.
 
 When a premise changes, identify affected artifacts and dependent results, mark them invalid, and retain results whose dependencies did not change. Register assumptions that affect a result as versioned input files so hashes and dependency links can detect changes. Reordering tasks need not invalidate evidence when its inputs are unchanged; record that rationale.
 
@@ -24,7 +24,7 @@ When a premise changes, identify affected artifacts and dependent results, mark 
 
 A progress claim must name a criterion met, uncertainty reduced, explanation ruled out, failure reproduced, or execution repaired. Cite evidence for that change. Agent completion or report length alone does not establish progress.
 
-A bounded replication may help without improving a headline metric. Record its purpose in advance. Count consecutive batches with no supported change; after the declared limit stop as exhausted and explain the unresolved uncertainty. Never reset counters by replanning.
+A bounded replication may help without improving a headline metric. Record its purpose in advance. Count consecutive batches with no supported change; after the declared limit stop as exhausted and explain the unresolved uncertainty. Counters survive replans.
 
 ## Execution and delegation
 

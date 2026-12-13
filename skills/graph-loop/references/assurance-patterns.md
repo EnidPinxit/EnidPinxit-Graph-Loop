@@ -7,7 +7,7 @@ Select verification branches by the failure causes they test. Describe the metho
 | Code | Requirement trace, tests, static analysis, security checks, adversarial inputs |
 | Research | Claim-to-source coverage, source independence, date checks, contradiction search |
 | Data | Schema checks, range checks, reconciliation, sampling, reproducibility |
-| Creative deliverables | Brief fidelity, continuity, technical specifications, accessibility, deliberate aesthetic review |
+| Deliverables | Requirement coverage, format validation, accessibility, acceptance testing |
 | Operations | Preconditions, permission checks, idempotency, rollback readiness, readback |
 | Architecture | Requirement coverage, invariant analysis, failure-mode analysis, interface consistency |
 

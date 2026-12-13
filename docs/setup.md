@@ -1,12 +1,18 @@
 # Using graph-loop in another setup
 
-## Install once per environment
+## Choose an integration
 
-1. Unpack the skill-only archive into a new staging folder. The project archive contains the same directory under skills/. Inspect graph-loop/SKILL.md and its references before enabling it. Compare hashes if supplied.
-2. For an agent that loads skills, install the entire graph-loop directory using that host's approved mechanism. Do not overwrite an existing installation without comparing it. For a plain instruction-based agent, point it at [SKILL.md](../skills/graph-loop/SKILL.md) and make the references available. The agents/openai.yaml file is optional UI metadata; no provider API is required.
-3. If Python is allowed, from the installed graph-loop directory run `python -B -m unittest discover -s scripts`. These checks use disposable local scratch. Without Python, use the [manual procedure](../skills/graph-loop/references/protocol.md) in the same session. Do not represent a manual review as a saved checkpoint.
-4. Keep data within its approved environment. Begin with synthetic inputs. Never include organizational credentials, private instructions or data in a shared profile. Checkpoints contain absolute paths and free text; they are for local recovery only.
-5. For new checkpointed work, copy assets/contract.json and assets/start.json into approved scratch. Replace the profile object with the contents of a preset from assets/profiles. Change its scope to a project-specific label. Adapt the criteria, claims and predictions to the task. Existing eag-loop-1 checkpoints still use their original actions. Do not edit the schema version to migrate one.
+- **Skill-based agent:** Compare [the skill directory](../skills/graph-loop/SKILL.md) with any existing installation, then install the complete `skills/graph-loop` folder using the host’s mechanism. The UI metadata in `agents/openai.yaml` is optional.
+- **Instruction-based agent:** Provide the instructions and references. Use the [manual procedure](../skills/graph-loop/references/protocol.md) for in-session review when Python is unavailable. Report manual checks separately from saved checkpoints.
+- **Independent implementation:** Use the [standalone specification](../ARCHITECTURE.md) as the complete design input. It includes a synthetic example and acceptance tests.
+
+## Verify the setup
+
+From the installed skill directory, run `python -B -m unittest discover -s scripts` with Python 3.10 or later. Tests use temporary local directories.
+
+Start with synthetic inputs. Keep credentials, private instructions and project data in their original environment. Checkpoints contain absolute paths and free text; use them only for local recovery.
+
+For new checkpointed work, copy `assets/contract.json` and `assets/start.json` into the project workspace. Set the profile to the contents of a preset from `assets/profiles`. Set a project-specific scope and adapt the criteria, claims and predictions. Existing `eag-loop-1` checkpoints keep their original schema and actions.
 
 ## Copy a request
 
@@ -24,11 +30,11 @@
 
 **Delegated checks**
 
-> Use graph-loop with the team profile. First propose which checks could run separately, what each worker would receive and what it would return. Do not launch workers or share files until authorized. Keep one checkpoint owner.
+> Use graph-loop with the team profile. First propose which checks could run separately, what each worker would receive and what it would return. Return the plan for approval before delegation or file sharing. Keep one checkpoint owner.
 
 ## Customize without forking the skill
 
-Use the same skill with different contracts. For creative review, split continuity, timing and brief fidelity into claims. For a migration, compare counts and item identities, and check restoration independently. For research, specify competing explanations and observations that would separate them. For a one-line edit, skip the protocol.
+Use the same skill with different contracts. For a migration, compare counts and item identities, and check restoration independently. For research, specify competing explanations and observations that would separate them. For a one-line edit, skip the protocol.
 
 If your host can only store text, use this handoff within the same approved scope:
 

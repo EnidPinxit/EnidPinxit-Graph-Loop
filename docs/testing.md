@@ -12,7 +12,7 @@ Use a new example directory for each run. Tests create their own temporary direc
 
 ## Automated checks
 
-The original 31 regression tests cover:
+Core regression tests cover:
 
 - Research report completion when its prediction was contradicted.
 - Rejection of stale artifacts, altered receipts, unresolved conflicting evidence, and evidence for another artifact version.
@@ -24,6 +24,8 @@ The original 31 regression tests cover:
 - Graph compilation, legacy schema support, provisional semantics, and feedback exhaustion routes.
 
 New protocol tests cover hypothesis selection, delivery without a research hypothesis, units across attempts and replans, missing or contrary claim evidence, prerequisite propagation, method diversity, scope settings and lesson freshness. Example tests run the real CLI, change each reported field, insert duplicates and try a reordered equivalent report. The fixed-format example accepts equivalent decimal spellings; it does not evaluate arbitrary text or other datasets.
+
+Additional regressions cover withdrawn trace citations, notification-only paths, audit eligibility across retries, input changes before the first check, custom measurement labels, and input or graph changes before synthetic operation intents. A small fixture checks that one inspection opens each registered artifact once with twelve checks and detects later edits. This measures file access counts, not elapsed time or throughput.
 
 ## Agent-use evaluation
 

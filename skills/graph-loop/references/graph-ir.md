@@ -155,7 +155,7 @@ Every `feedback` edge requires:
 - Node and edge identifiers are unique.
 - Every edge endpoint exists.
 - The entry and terminal nodes exist.
-- Every non-ledger node is reachable from the entry.
+- Every non-ledger node is reachable from the entry through execution routes, including bounded feedback and exhaustion exits. Event edges only emit notifications.
 - Every reachable non-terminal node has an outgoing non-event route.
 - Terminal nodes have no outgoing execution route.
 - Primary control flow is acyclic after removing bounded `feedback` and append-only `event` edges.
