@@ -103,7 +103,7 @@ Verification records can contain errors. A recorded `pass` is a claim that must 
 
 An interrupted external operation needs service-specific readback and idempotency handling. The repository's example and recovery tests use synthetic local records. They do not establish reliability under real service failures, forced termination during a write, or distributed execution.
 
-Graph schemas `eag-0.1` and `eag-0.2` remain distinct. The newer schema allows documented assumptions about implementation choices within the authorized task; it does not authorize changing the outcome or permissions. See the [graph format](skills/graph-loop/references/graph-ir.md).
+Graph schemas `eag-0.1` and `eag-0.2` remain distinct. The newer schema allows documented assumptions about implementation choices within the task scope. See the [graph format](skills/graph-loop/references/graph-ir.md).
 
 ## License
 
